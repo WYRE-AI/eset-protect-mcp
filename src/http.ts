@@ -222,9 +222,13 @@ export async function startHttpTransport(): Promise<Server> {
   });
 
   return new Promise((resolve, reject) => {
-    httpServer.once('error', reject);
+    const handleError = (error: Error) => {
+      httpServer.off('error', handleError);
+      reject(error);
+    };
+    httpServer.once('error', handleError);
     httpServer.listen(port, host, () => {
-      httpServer.off('error', reject);
+      httpServer.off('error', handleError);
       logger.info(`HTTP streaming server listening on ${host}:${port}`);
       resolve(httpServer);
     });
