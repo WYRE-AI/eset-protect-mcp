@@ -52,7 +52,7 @@ export function toolInputTooLargeResult(max = MAX_TOOL_INPUT_ELEMENTS) {
     content: [
       {
         type: 'text' as const,
-        text: `Tool input has more than ${max} values. Send fewer array elements or object keys.`,
+        text: `Tool input has more than ${max} values. Reduce the number of array elements or object keys.`,
       },
     ],
     isError: true,

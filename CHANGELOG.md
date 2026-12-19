@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Oversized tool input error text changed from "exceeds the maximum of ... elements" to "has more than ... values".
+
 ### Fixed
 
-- Oversized tool input errors now suggest sending fewer array elements or object keys.
 - **The HTTP transport no longer exits on a malformed request (WYREAI-741).** The request
   target was parsed against the client-supplied `Host` header, and a value that does not parse
   (or a target such as `//`) threw inside the request listener before authentication. The
