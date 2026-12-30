@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Node HTTP now rejects unknown `AUTH_MODE` values and requires a real `CONDUIT_S2S_SECRET` and signed `/mcp` requests. Only local development on `127.0.0.1` with `MCP_ALLOW_INSECURE_DEV=1` permits an empty secret.
 - Pinned both Dockerfile stages to `node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33`, replacing floating `node:26-alpine`, to fix CVE-2026-143945.
 - Bump vite to 7.3.8 (via vitest ^3.2.4) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 

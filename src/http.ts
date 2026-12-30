@@ -8,16 +8,39 @@ import { verifyS2sHeader, S2S_HEADER } from './s2s-verify.js';
 import type { EsetProtectRegion } from './types.js';
 import { isValidRegion } from './client.js';
 
+const MIN_S2S_SECRET_LENGTH = 32;
+const PLACEHOLDER_SECRETS = new Set([
+  'replace-with-a-real-secret', 'your-s2s-secret', 'your-secret', 'changeme', 'change-me',
+  'placeholder', 'secret', 'example', 'replace-me', 's2s-secret',
+]);
+
 /**
  * Start the HTTP MCP server on MCP_HTTP_HOST:MCP_HTTP_PORT. Resolves with the
  * listening server; rejects if listening fails. POST /mcp checks X-Gateway-S2S
  * (401) before the Content-Length body cap (413).
  */
 export async function startHttpServer(): Promise<HttpServer> {
-  const S2S_SECRET = process.env.CONDUIT_S2S_SECRET || '';
+  const authMode = process.env.AUTH_MODE || 'env';
+  if (authMode !== 'env' && authMode !== 'gateway') {
+    throw new Error('Invalid AUTH_MODE. Expected "env" or "gateway".');
+  }
+  const isGatewayMode = authMode === 'gateway';
+  const secret = (process.env.CONDUIT_S2S_SECRET ?? '').trim();
+  if (PLACEHOLDER_SECRETS.has(secret.toLowerCase())) {
+    throw new Error('CONDUIT_S2S_SECRET is a known placeholder. Set a real secret.');
+  }
+  if (secret && secret.length < MIN_S2S_SECRET_LENGTH) {
+    throw new Error(`CONDUIT_S2S_SECRET must be at least ${MIN_S2S_SECRET_LENGTH} characters after trimming.`);
+  }
+  if (!secret) {
+    if (process.env.MCP_ALLOW_INSECURE_DEV !== '1') {
+      throw new Error('CONDUIT_S2S_SECRET is empty. Set it before starting HTTP.');
+    }
+    logger.warn('MCP_ALLOW_INSECURE_DEV=1 disables S2S checks on 127.0.0.1 for local development only.');
+  }
+
   const port = parseInt(process.env.MCP_HTTP_PORT || '8080', 10);
-  const host = process.env.MCP_HTTP_HOST || '0.0.0.0';
-  const isGatewayMode = process.env.AUTH_MODE === 'gateway';
+  const host = secret ? process.env.MCP_HTTP_HOST || '0.0.0.0' : '127.0.0.1';
 
   const httpServer = createHttpServer(async (req, res) => {
     // Only the path is used, so parse against a fixed base rather than the
@@ -58,7 +81,7 @@ export async function startHttpServer(): Promise<HttpServer> {
       return;
     }
 
-    if (S2S_SECRET && !verifyS2sHeader(req.headers[S2S_HEADER] as string | undefined, S2S_SECRET)) {
+    if (secret && !verifyS2sHeader(req.headers[S2S_HEADER] as string | undefined, secret)) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -68,7 +91,7 @@ export async function startHttpServer(): Promise<HttpServer> {
       return;
     }
 
-    // Body cap runs only after S2S passes so unauthenticated callers still get 401.
+    // Body cap runs only after S2S passes so missing or invalid signatures still get 401.
     const contentLength = Number(req.headers['content-length']);
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
       res.writeHead(413, { 'Content-Type': 'application/json' });
